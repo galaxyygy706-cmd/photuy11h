@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phở Túy POS PRO - Full Features</title>
+
+    <style>
+
+
+/* Container Menu */
+#menu-list {
+    padding: 10px;
+}
+
+/* Hiệu ứng hào quang phát sáng phía sau dựa theo loại món */
+.single-neon-glow { --glow-color: #2e7d32; --bg-light: #fff0f3; }
+.combo-neon-glow { --glow-color: #e65100; --bg-light: #fff8e1; }
+
+.menu-item {
+    position: relative;
+    background: #fff;
+    border-radius: 18px;
+    z-index: 1;
+    overflow: hidden; /* Cắt viền xoay theo bo góc */
+    transition: all 0.3s ease;
+    /* Đổ bóng hào quang nhẹ phía sau */
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08), 0 0 15px var(--glow-color);
+}
+
+/* HIỆU ỨNG DẢI SÁNG XOAY LIỀN KHỐI */
+.menu-item::before {
+    content: "";
+    position: absolute;
+    top: -150%; left: -50%;
+    width: 200%; height: 400%;
+    /* Dải màu xoay mượt mà (30% vòng tròn) */
+    background: conic-gradient(
+        from 0deg,
+        transparent 0%,
+        var(--glow-color) 15%, 
+        var(--glow-color) 30%,
+        transparent 45%
+    );
+    animation: rotate-menu 2s linear infinite;
+    filter: blur(8px); /* Tạo độ lấp lánh Neon */
+    z-index: -2;
+}
+
+/* Lớp mặt bàn đè lên tạo độ dày viền */
+.menu-item::after {
+    content: "";
+    position: absolute;
+    inset: 3px; /* Độ dày viền sáng là 3px */
+    background: #fff;
+    border-radius: 15px;
+    z-index: -1;
+}
+
+/* Animation xoay viền */
+@keyframes rotate-menu {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Hover nổi bật */
+.menu-item:hover {
+    transform: scale(1.02);
+    box-shadow: 0 15px 40px var(--glow-color);
+}
+
+/* Vùng chứa chữ chạy trong từng món ăn */
+.scroll-container {
+    overflow: hidden;    /* ✂️ Ẩn chữ khi nó chạy ra ngoài vùng hiển thị của món */
+    white-space: nowrap; /* ↔️ Ép tất cả chữ nằm trên một hàng ngang */
+    width: 100%;         /* 📐 Khớp với chiều rộng của cột thông tin món */
+    margin: 2px 0;       /* ↕️ Tạo khoảng cách trên dưới (2px) cho thoáng dòng */
+}
+
+/* Nội dung chữ chạy: Siêu mảnh và nhỏ */
+.scroll-text {
+    display: inline-block;
+    padding-left: 100%;      /* 🏁 Điểm xuất phát của chữ là từ bên phải màn hình */
+    animation: marquee 15s linear infinite; /* 🏃 Chạy liên tục trôi chảy */
+    /* Ghi chú: Bạn chưa đóng ngoặc nhọn } cho phần này trong câu hỏi */
+ 
+    /* CẤU HÌNH NÉT CHỮ MẢNH */
+    color: #0f0f0f !important;       /* Màu xám nhạt hơn để tạo cảm giác mảnh */
+    font-size: 10.5px !important; /* Nhỏ hơn 11px một chút */
+    font-weight: 300 !important;  /* Ép nét siêu mảnh (Light) */
+    letter-spacing: -0.2px;       /* Co khoảng cách chữ lại cho thanh thoát */
+    font-family: sans-serif;      /* Dùng font không chân để nét mảnh đều */
+}
+
+@keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+}
+
+/* Hào quang lấp lánh cho món đơn (Xanh) và Combo (Cam) */
+.single-neon-glow { box-shadow: 0 0 10px rgba(46, 125, 50, 0.15); border-left: 5px solid #2e7d32; }
+.combo-neon-glow { box-shadow: 0 0 15px rgba(230, 81, 0, 0.2); border-left: 5px solid #e65100; }
+
+.menu-item {
+    background: #fff;
+    border-radius: 15px;
+    transition: 0.3s;
+}
+.menu-item:hover { transform: scale(1.02); }
+
+/* Thẻ giá lấp lánh */
+.price-tag {
+    background: #ffeb3b;
+    border-radius: 20px;
+    display: inline-block;
+}
+
+
+
+/* =========================
+   1. TRẠNG THÁI BÀN & BIẾN MÀU
+========================= */
+.modal-item-table.ordering { --bg: #fff0f3; --glow-color: #ff0055; }
+.modal-item-table.eating   { --bg: #fff8e1; --glow-color: #ff9800; }
+.modal-item-table.paid     { --bg: #fff5f5; --glow-color: #ff4d4d; }
+.modal-item-table.empty    { --bg: #f8f9fa; --glow-color: transparent; }
+
+/* =========================
+   2. KHUNG CHÍNH (Cập nhật background)
+========================= */
+.modal-item-table {
+    position: relative;
+    padding: 18px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: var(--bg); /* Sử dụng biến màu nền trạng thái */
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 1; /* Tăng z-index để lớp giả không đè lên chữ */
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    cursor: pointer;
+}
+
+/* =========================
+   3. VIỀN RGB CHẠY ĐUỔI (Giữ nguyên logic của bạn)
+========================= */
+.modal-item-table::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 3px; /* Tăng nhẹ độ dày viền cho rõ LED */
+    border-radius: 12px;
+    background: linear-gradient(
+        90deg,
+        red, orange, yellow, lime, cyan, blue, violet, red
+    );
+    background-size: 300% 100%;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: border-run 3s linear infinite;
+    z-index: -1;
+}
+
+/* 4. HIỆU ỨNG CHỌN BÀN (ACTIVE) - NỔI LÊN & TỎA SÁNG */
+/* Class này sẽ được gán khi bạn click vào dòng trong Modal */
+.modal-item-table.active-choice {
+    transform: translateY(-5px) scale(1.03); /* Nổi lên trên và to hơn */
+    z-index: 10;
+    /* Tạo hào quang lấp lánh tỏa ra phía sau theo màu trạng thái */
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1), 0 0 15px var(--glow-color);
+    background: #fff; /* Làm sáng nền để nổi bật hơn */
+}
+
+/* Tăng tốc độ LED khi bàn được chọn để trông 'năng lượng' hơn */
+.modal-item-table.active-choice::before {
+    animation-duration: 1.5s; 
+    padding: 4px; /* Viền dày hơn một chút */
+}
+
+/* =========================
+   5. HOVER & ANIMATION
+========================= */
+.modal-item-table:hover {
+    transform: translateX(10px); /* Lướt ngang khi chỉ chuột */
+    background: #fff;
+}
+
+@keyframes border-run {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+}
+/* Hiệu ứng NỔI LÊN khi chọn bàn trong Modal */
+.modal-item-table.active-choice {
+    transform: translateY(-5px) scale(1.03) !important;
+    z-index: 10;
+    background: #fff !important; /* Làm sáng nền */
+    /* Tỏa sáng hào quang dựa theo biến màu trạng thái */
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1), 0 0 15px var(--glow-color, #2196F3) !important;
+}
+
+/* Tăng tốc độ dải LED khi được chọn để tạo cảm giác 'năng lượng' */
+.modal-item-table.active-choice::before {
+    animation-duration: 1s !important; 
+    padding: 3px !important; /* Viền dày hơn một chút */
+}
+
+/* Biến màu hào quang cho từng trạng thái */
+.modal-item-table.ordering { --glow-color: #ff0055; }
+.modal-item-table.eating   { --glow-color: #ff9800; }
+.modal-item-table.paid     { --glow-color: #ff4d4d; }
+
+/* Form của chuyền bàn, tách món*/
+ .modal-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .modal-item:hover { background: #e3f2fd; transform: translateX(5px); }
+/* Container của form nhập liệu */
+.member-form {
+    background: #fdfdfd;
+    padding: 15px;
+    border-radius: 10px;
+    border: 1px solid #eee;
+    margin-bottom: 20px;
+}
+
+/* Các ô input trong tab hội viên */
+.member-input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid #eee; /* Viền rất nhạt */
+    border-radius: 6px;
+    background: #fff;
+    box-sizing: border-box;
+    outline: none;
+    font-size: 14px;
+}
+
+.member-input:focus {
+    border-color: #2e7d32; /* Đổi màu viền khi click vào */
+}
+
+/* Nút Thêm hội viên mới màu xanh lá */
+.btn-add-member {
+    width: 100%;
+    padding: 12px;
+    background-color: #2e7d32; /* Màu xanh lá đậm như ảnh */
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.btn-add-member:hover {
+    background-color: #1b5e20;
+}
+
+/* Header của danh sách phía dưới */
+.member-list-header {
+    display: flex;
+    justify-content: space-between;
+    background: #f1f3f5;
+    padding: 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #555;
+}
+
+
+
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: #e9ecef; /* Màu nền xám để thấy rõ lề */
+    height: 100vh;
+    display: flex;
+    align-items: center;    /* Căn giữa theo chiều dọc */
+    justify-content: center; /* Căn giữa theo chiều ngang */
+}
+
+.main-wrapper {
+    display: flex;
+    gap: 15px;             /* Khoảng cách giữa 3 khối */
+    
+    /* ĐIỀU CHỈNH ĐỘ RỘNG Ở ĐÂY */
+    width: 90%;            /* Chiếm 90% màn hình (còn dư 10% làm lề) */
+    max-width: 1300px;     /* Không cho rộng quá 1300px trên màn hình lớn */
+    
+    height: 90vh;          /* Chiều cao chiếm 90% màn hình */
+}
+
+/* Style cho từng khối để nó thành "Thẻ" */
+.left, .center, .right {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    overflow-y: auto;
+    padding: 15px;
+}
+
+/* Chia lại tỉ lệ các cột (Bạn có thể chỉnh lại số này) */
+.left { width: 33%; }   /* Cột sơ đồ bàn thu nhỏ lại */
+.center { flex: 33%; }    /* Cột menu tự giãn ở giữa */
+.right { width: 33%; }  /* Cột hóa đơn */
+
+        :root { --empty: #e0e0e0; --ordering: #ffcdd2; --eating: #fff9c4; --clear: #c8e6c9; --primary: #d32f2f; --secondary: #2e7d32; }
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif; background: #f3f3f3; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* TABS */
+        .tab-headers { display: flex; gap: 4px; margin-bottom: 15px; position: sticky; top: 0; background: #fff; z-index: 10; }
+        .tab-btn { flex: 1; padding: 10px 2px; border: none; background: #eee; cursor: pointer; font-size: 10px; font-weight: bold; border-radius: 4px; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-content { display: none; } .tab-content.active { display: block; }
+
+        /* GRID TABLES */
+       /* Container chứa các bàn */
+#table-grid, #bar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 15px;
+    padding: 15px;
+}
+
+/* Card bàn kiểu mới */
+.table-card {
+    background: #fff;
+    border-radius: 18px; /* Bo góc tròn sâu */
+    padding: 20px 10px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05); /* Đổ bóng nhẹ */
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+}
+
+
+/* Các vòng tròn trạng thái */
+.status-circle {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 3px solid #eee;
+    margin: 0 auto 8px;
+}
+/* Container chính của bàn */
+.table-card {
+    position: relative;
+    overflow: hidden; /* Quan trọng để cắt dải sáng */
+    z-index: 1;
+    background: #f5f5f5; /* Màu xám cho bàn trống */
+    border-radius: 18px;
+    padding: 20px 10px;
+    text-align: center;
+    transition: all 0.3s ease;
+    border: none !important;
+}
+
+/* Hiệu ứng dải sáng xoay cho các trạng thái có khách */
+.table-card.ordering::before, 
+.table-card.eating::before, 
+.table-card.paid::before {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    left: -50%; top: -50%; width: 200%; height: 200%;
+    /* Tăng tốc độ từ 4s xuống 1.5s để lấp lánh hơn */
+    animation: rotate-border 1.5s linear infinite; 
+}
+
+/* 1. MÀU SẮC & ĐỘ SÁNG HÀO QUANG (Gán biến để dùng chung) */
+.table-card.ordering { --glow-color: #ff8fab; --bg-light: #fff0f3; }
+.table-card.eating   { --glow-color: #ffb74d; --bg-light: #fff8e1; }
+.table-card.paid     { --glow-color: #ff4d4d; --bg-light: #fff5f5; } /* Đỏ cho Chờ dọn */
+.table-card.empty    { --glow-color: transparent; --bg-light: #ffffff; }
+
+/* 2. HIỆU ỨNG PHÁT SÁNG LẤP LÁNH PHÍA SAU (Dùng filter để tạo chiều sâu) */
+.table-card:not(.empty) {
+    filter: drop-shadow(0 0 10px var(--glow-color));
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* 3. HIỆU ỨNG XOAY VIỀN ĐA SẮC LIỀN KHỐI */
+.table-card.ordering::before { background-image: conic-gradient(transparent, #e91e63, transparent, #f48fb1, transparent); }
+.table-card.eating::before   { background-image: conic-gradient(transparent, #ff9800, transparent, #ffeb3b, transparent); }
+.table-card.paid::before     { 
+    background-image: conic-gradient(transparent, #ff0000, transparent, #ff8080, transparent); 
+    animation-duration: 0.8s !important; /* Bàn đỏ xoay nhanh nhất để giục dọn bàn */
+}
+
+/* 4. LỚP NỀN TRẠNG THÁI (Mặt bàn bên trong viền xoay) */
+.table-card.ordering::after { background: var(--bg-light) !important; }
+.table-card.eating::after   { background: var(--bg-light) !important; }
+.table-card.paid::after     { background: var(--bg-light) !important; }
+
+/* 5. HIỆU ỨNG KHI DI CHUỘT VÀO (HOVER) */
+.table-card:hover {
+    transform: translateY(-5px);
+    filter: drop-shadow(0 0 15px var(--glow-color));
+    z-index: 5;
+}
+
+/* 6. KHI BÀN ĐƯỢC CHỌN (ACTIVE) - NỔI LÊN CAO NHẤT & BỎ OUTLINE */
+.active-table {
+    transform: translateY(-12px) scale(1.06) !important;
+    z-index: 10 !important;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.15) !important;
+    filter: drop-shadow(0 0 20px var(--glow-color)) !important;
+    outline: none !important; /* Đã bỏ viền xanh lá đậm */
+    border: none !important;
+}
+
+/* 7. GIỮ NGUYÊN CẤU TRÚC XOAY (TỐC ĐỘ 1.5S CHO BÀN THƯỜNG) */
+.table-card:not(.empty)::before {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    left: -50%; top: -50%; width: 200%; height: 200%;
+    animation: rotate-border 1.5s linear infinite;
+}
+
+.table-card:not(.empty)::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 4px; top: 4px; /* Độ dày viền lấp lánh */
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
+    border-radius: 15px;
+}
+
+@keyframes rotate-border {
+    100% { transform: rotate(360deg); }
+}
+
+/* Text hiển thị */
+.table-name { font-weight: 700; color: #495057; font-size: 15px; }
+.table-sub { font-size: 11px; color: #adb5bd; margin-top: 3px; }
+
+/* Nút xác nhận phục vụ */
+.badge-check {
+    position: absolute; top: -8px; right: -8px;
+    background: #4CAF50; color: white; width: 26px; height: 26px;
+    border-radius: 50%; border: 2px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; z-index: 5;
+}
+
+
+/* Để nút ✅ bám theo góc bàn */
+.table {
+    position: relative; 
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    /* ... giữ các style cũ của bạn ... */
+}
+
+/* Hiệu ứng nhấp nháy cho icon nếu muốn giống app cũ */
+.icon-blink {
+    animation: blink 1s infinite;
+}
+@keyframes blink {
+    50% { opacity: 0.5; }
+}
+
+/* Bảng kho hàng hiện đại */
+.stock-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 10px; /* Tạo khoảng cách giữa các hàng */
+}
+
+.stock-table td {
+    padding: 12px 10px;
+    background: #fff;
+    border: none;
+    vertical-align: middle;
+}
+
+/* Xóa viền cho tất cả Input */
+.stock-table input {
+    border: none !important;
+    background: #f1f3f5; /* Nền xám nhạt thay cho viền */
+    padding: 8px 5px;
+    border-radius: 6px;
+    outline: none;
+    font-weight: bold;
+    color: #444;
+}
+
+/* Container chứa 2 nút cộng trừ nằm ngang */
+.action-group-horizontal {
+    display: flex;
+    gap: 8px;              /* Khoảng cách giữa 2 nút */
+    justify-content: center; /* Căn giữa cột */
+    align-items: center;
+}
+
+.btn-action {
+    border: none !important;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: bold;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Nút cộng xanh lá nhạt */
+.btn-plus { background: #e8f5e9; color: #2e7d32; }
+.btn-plus:hover { background: #2e7d32; color: #fff; }
+
+/* Nút trừ đỏ nhạt */
+.btn-minus { background: #ffebee; color: #d32f2f; }
+.btn-minus:hover { background: #d32f2f; color: #fff; }
+/* Con số tồn kho */
+.stock-num {
+    font-size: 16px;
+    color: #212529;
+}
+
+/* Hiệu ứng chỉ nhấp nháy chữ đỏ, không màu nền */
+.blink-red {
+    animation: blinker-text 1s linear infinite;
+    color: #d32f2f !important; /* Màu đỏ đậm */
+    background: transparent !important; /* Tắt màu nền */
+}
+
+@keyframes blinker-text { 
+    50% { opacity: 0.2; } /* Nhấp nháy bằng cách thay đổi độ trong suốt của chữ */
+}
+/* Style cho ô giới hạn */
+.input-limit {
+    width: 45px;
+    border: 1px dashed #ccc;
+    text-align: center;
+    border-radius: 4px;
+    color: #666;
+}
+
+#ds-hoi-vien-body button:hover {
+    transform: scale(1.2);
+    transition: 0.2s;
+}
+
+
+
+    </style>
+</head>
+<body>
+    <div class="main-wrapper">
+        
+        <!-- CỘT TRÁI (LEFT) -->
+        <div class="left">
+            <div class="tab-headers">
+                <button class="tab-btn active" onclick="switchTab('tab-so-do', this)">SƠ ĐỒ BÀN</button>
+                <button class="tab-btn" onclick="switchTab('tab-kho', this)">KHO HÀNG 📦</button>
+                <button class="tab-btn" onclick="switchTab('tab-hoi-vien', this)">HỘI VIÊN 💳</button>
+                <button class="tab-btn" onclick="switchTab('tab-chi-tieu', this)" style="background: #ffebee; color: #d32f2f;">Chi tiêu💸</button>
+            </div>
+
+            <div id="tab-so-do" class="tab-content active">
+                <h3 style="text-align:center; color:var(--primary); margin-top:0">📍 Table Map</h3>
+                <div style="font-size:11px; font-weight:bold; margin-bottom:5px">KHU BÀN</div>
+                <div class="grid-tables" id="table-grid"></div>
+                <div style="font-size:11px; font-weight:bold; margin-bottom:10px">QUẦY BAR</div>
+                <div class="grid-tables" id="bar-grid"></div>
+            </div>
+
+            <!-- TAB KHO -->
+        <div id="tab-kho" class="tab-content"> 
+            <h3 style="color:#2e7d32; margin-top:0">📦 QUẢN LÝ TỒN KHO</h3>
+            <table class="stock-table">
+                <thead><tr><th>Nguyên liệu</th><th>Tồn</th><th>Số lượng thêm</th><th>Thêm/Bớt</th><th>Giới hạn</th><th>ĐVT</th></tr></thead>
+                <tbody id="stock-body"></tbody>
+            </table>
+
+            </div>
+
+            <div id="tab-hoi-vien" class="tab-content">
+    <h3 style="color:#2e7d32; margin-top:0; display:flex; align-items:center; gap:10px;">
+        💳 QUẢN LÝ HỘI VIÊN
+    </h3>
+
+    <!-- Form Nhập Liệu -->
+    <div class="member-form">
+        <input type="text" id="hv-ten" class="member-input" placeholder="Tên khách hàng">
+        <input type="tel" id="hv-sdt" class="member-input" placeholder="Số điện thoại">
+        <input type="date" id="hv-ngaysinh" class="member-input"> <!-- Thêm ngày sinh -->
+        <input type="text" id="hv-sothich" class="member-input" placeholder="Sở thích (ví dụ: ít hành...)">
+        
+        <button class="btn-add-member" onclick="themHoiVien()">
+            + THÊM HỘI VIÊN MỚI
+        </button>
+    </div>
+
+    <!-- Tiêu đề danh sách phía dưới -->
+    <div class="member-list-header">
+        <span style="flex:1">Khách hàng</span>
+        <span style="flex:1; text-align:center">SĐT / Ngày sinh</span>
+        <span style="flex:1; text-align:right">Sửa / Xóa</span>
+    </div>
+
+    <!-- Bảng danh sách hội viên -->
+    <table class="stock-table" style="width:100%; margin-top:5px;">
+        <tbody id="ds-hoi-vien-body">
+            <!-- Hội viên sẽ render ở đây -->
+        </tbody>
+    </table>
+</div>
+
+
+            <div id="tab-chi-tieu" class="tab-content">
+                <h3 style="color:#d32f2f; margin-top:0">💸 CHI TIÊU</h3>
+                <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #ffcdd2; margin-bottom: 10px;">
+                    <input type="text" id="cp-ten" list="danh-sach-hang" placeholder="Tên hàng..." style="width:100%; padding:8px; margin-bottom:6px;">
+                    <datalist id="danh-sach-hang">
+                        <option value="🥩 Thịt bò"> <option value="🍜 Bánh phở"> <option value="🥚 Trứng"> <option value="🥖 Quẩy">
+                    </datalist>
+                    <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+                        <input type="number" id="cp-sl" placeholder="SL" style="width: 25%; padding:8px;">
+                        <input type="text" id="cp-tien" placeholder="Tiền" oninput="dinhDangTien(this)" style="width: 40%; padding:8px;">
+                        <input type="date" id="cp-ngay" style="width: 35%; padding:8px; font-size:10px;">
+                    </div>
+                    <button onclick="themChiTieu()" style="width:100%; padding:10px; background:#d32f2f; color:white; border:none; border-radius:4px;">+ THÊM CHI PHÍ</button>
+                </div>
+                <div style="background:#333; color:#fff; padding:8px; border-radius:4px; margin-bottom:10px; display:flex; justify-content:space-between;">
+                    <span>TỔNG CHI:</span> <span id="tong-chi-thang" style="color:#ffeb3b; font-weight:bold;">0đ</span>
+                </div>
+                <table class="stock-table">
+                    <thead><tr><th>Ngày</th><th>Nội dung</th><th>Tiền</th><th>X</th></tr></thead>
+                    <tbody id="ds-chi-tieu-body"></tbody>
+                </table>
+            </div>
+        </div> <!-- Đóng Left -->
+
+        <!-- CỘT GIỮA (CENTER) -->
+        <div class="center">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;border-bottom:2px double #d32f2f;padding-bottom:8px;gap:10px;">
+                <div style="display:flex;flex-direction:column;">
+                    <h2 style="margin:0;font-size:20px;">🍜 Phở Túy 11h</h2>
+                    <marquee style="font-size:11px;color:#666;">📍 Số 11 Bà Triệu - Hotline: 0999.999.888 - Mở cửa 06h-11h</marquee>
+                </div>
+                <button onclick="toggleDarkMode()" id="dark-btn" style="padding:6px 12px;border-radius:15px;border:none;background:#333;color:#fff;cursor:pointer;">🌙</button>
+                <div style="text-align:right;">
+                    <div id="clock-date" style="font-size:10px;color:#d32f2f;"></div>
+                    <div id="clock-time" style="font-size:16px;font-weight:bold;"></div>
+                </div>
+            </div>
+
+             <div id="stock-counter-section" style="margin-bottom: 20px; padding: 15px; background: #fffdf7; border: 2px dashed #ffd54f; border-radius: 12px;">
+    <h4 style="margin: 0 0 10px 0; color: #d32f2f; text-align: center; font-size: 14px;">
+        📊 SUẤT BÁN NGÀY: <span id="current-date-display" style="color: #555;">--/--/----</span>
+    </h4>
+    
+    <div id="stock-display-list"></div>
+
+    <!-- PHẦN MỚI: Dòng chữ chạy cảnh báo -->
+    <div id="stock-warning-box" class="stock-alert-container"></div>
+</div>
+
+
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <button id="btn-don" onclick="switchMenuTab('don')" style="flex:1;background:#2e7d32;color:#fff;padding:10px;border:none;border-radius:8px;cursor:pointer;">🍜Menu Đơn</button>
+                <button id="btn-combo" onclick="switchMenuTab('combo')" style="flex:1;background:#eee;padding:10px;border:none;border-radius:8px;cursor:pointer;">🍱Menu COMBO</button>
+            </div>
+
+            <div id="menu-list"></div>
+        </div> <!-- Đóng Center -->
+
+    
+        <!-- CỘT PHẢI (RIGHT) -->
+<div class="right" style="display: flex; flex-direction: column; background: #fff; border-radius: 15px; padding: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); height: 100%;">
+    
+    <!-- Tiêu đề & Chọn bàn -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="margin:0; font-size: 16px;">📋 CHI TIẾT ĐƠN</h3>
+        <span id="table-header" style="background: #f5f5f5; padding: 4px 15px; border-radius: 8px; font-weight: bold; border: 1px solid #ddd; font-size: 14px;">Chọn Bàn</span>
+    </div>
+
+    <!-- Tìm kiếm khách hàng -->
+    <div class="customer-select-box" style="margin-bottom: 10px; position: relative;">
+        <input type="text" id="order-customer-input" placeholder="🔍 Tên khách / SĐT..." 
+               oninput="searchHoiVien(this.value)"
+               style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #eee; outline: none; background: #fafafa;">
+        <div id="customer-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #eee; border-radius: 8px; z-index: 100; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-height: 200px; overflow-y: auto;"></div>
+    </div>
+     
+
+  <!-- Khu vực danh sách món ăn (Dashed border như ảnh) -->
+    <div id="order-container" style="flex: 1; overflow-y: auto; border: 2px dashed #eee; border-radius: 10px; padding: 10px; margin-bottom: 10px;">
+        <!-- Món ăn render ở đây -->
+    </div>
+
+ <!-- Chi tiết tính toán -->
+    <div style="padding: 10px 0; border-top: 1px solid #eee; font-size: 13px; color: #666; line-height: 1.6;">
+        <div style="display: flex; justify-content: space-between;"><span>Tiền món:</span> <span id="sub-total">0đ</span></div>
+        <div style="display: flex; justify-content: space-between;"><span>Giảm giá (Không):</span> <span id="discount-val">-0đ</span></div>
+        <div style="display: flex; justify-content: space-between; color: #2e7d32; font-weight: 500;"><span>Thuế GTGT (2%):</span> <span id="tax-val">0đ</span></div>
+    </div>
+
+ <!-- Tổng cộng lớn -->
+    <div style="margin: 10px 0; border-top: 2px solid #eee; padding-top: 10px;">
+        <div style="font-weight: bold; font-size: 14px; color: #333;">TỔNG CỘNG:</div>
+        <div id="total-price" style="font-size: 26px; font-weight: bold; color: #d32f2f;">0đ</div>
+    </div>
+
+ <!-- Khu vực chọn mã Voucher cho nhân viên -->
+<div style="background: #f1f8e9; border: 1px dashed #2e7d32; border-radius: 8px; padding: 10px; margin-bottom: 12px;">
+    <div style="font-size: 11px; color: #2e7d32; font-weight: bold; margin-bottom: 5px;">
+        🎁 CHỌN MÃ GIẢM GIÁ:
+    </div>
+    <div style="display: flex; gap: 5px;">
+        <!-- ID đổi thành coupon-select cho khớp với hàm JS ở trên -->
+        <select id="coupon-select" style="flex:1; font-size:12px; padding:5px; border-radius:5px; border:1px solid #ccc; outline: none; background: white;">
+            <option value="0">-- Không áp dụng --</option>
+            <option value="5">Túy Tâm (5%)</option>
+            <option value="10">Túy Thượng (10%)</option>
+            <option value="15">Phở Túy 11 (15%)</option>
+        </select>
+
+        <button onclick="apDungGiamGia()" style="background: #2e7d32; color: #fff; border: none; padding: 0 12px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: bold;">
+            Áp dụng
+        </button>
+        
+        <button onclick="xoaGiamGia()" style="background: #ddd; border: none; padding: 0 10px; border-radius: 5px; cursor: pointer; color: #666;">
+            ✕
+        </button>
+    </div>
+</div>
+            <div class="action-group" style="display: flex; flex-direction: column; gap: 8px;">
+        <button id="step-print" onclick="chuyenBuoc('printed')" style="padding: 12px; background: #1976d2; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">🖨️ IN HÓA ĐƠN & GỬI BẾP</button>
+        <button id="step-pay" onclick="chuyenBuoc('paid')" style="padding: 12px; background: #2e7d32; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">💰 THANH TOÁN (KHO)</button>
+        <button id="step-clear" onclick="chuyenBuoc('empty')" style="padding: 12px; background: #757575; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">🧹 ĐÃ DỌN BÀN</button>
+                
+                <!-- Khu vực Gộp/Tách -->
+             <div class="action-group" style="display: flex; gap: 10px; width: 100%; margin-top: 5px;">
+    <button onclick="moModalGop()" style="flex: 1; padding: 12px; background: #673ab7; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">🔗 GỘP</button>
+                     <button onclick="moModalTachMon()" style="flex: 1; padding: 12px; background: #009688; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">✂️ TÁCH</button>
+                </div>
+            </div>
+        </div> <!-- Đóng Right -->
+    </div> <!-- Đóng Main Wrapper -->
+
+    <!-- 🔥 PHẦN MODAL (DÁN VÀO ĐỂ HẾT LỖI) -->
+    <div id="modal-container" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:10000; align-items:center; justify-content:center; backdrop-filter: blur(4px);">
+        <div style="background:white; padding:20px; border-radius:15px; width:90%; max-width:380px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+            <h3 id="modal-title" style="margin-top:0; color:#1976d2; border-bottom:2px solid #f0f0f0; padding-bottom:10px;">Tiêu đề</h3>
+            <div id="modal-body" style="max-height:350px; overflow-y:auto; margin:15px 0;">
+                <!-- Dữ liệu JS đổ vào đây -->
+            </div>
+            <button onclick="dongModal()" style="width:100%; padding:12px; background:#f5f5f5; border:none; border-radius:8px; cursor:pointer; font-weight:bold; color:#666;">ĐÓNG</button>
+        </div>
+    </div>
+</body>
+
+
+
+	
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+
+<script>
+let currentDiscountPercent = 0;
+// 1. KHAI BÁO DỮ LIỆU KHO MẶC ĐỊNH (Để đẩy lên Firebase lần đầu)
+const KHO_MASTER = [
+    { id: "thit_bo", ten: "🥩 Thịt bò", ton: 10, limit: 5, dvt: "kg" },
+    { id: "banh_pho", ten: "🍜 Bánh phở", ton: 20, limit: 5, dvt: "kg" },
+    { id: "nuoc_dung", ten: "🍲 Nước dùng", ton: 50, limit: 10, dvt: "lít" },
+    { id: "trung", ten: "🥚 Trứng", ton: 100, limit: 20, dvt: "quả" },
+    { id: "quay", ten: "🥖 Quẩy", ton: 200, limit: 30, dvt: "cái" },
+    { id: "sa_sung", ten: "🦑 Sá sùng", ton: 5, limit: 1, dvt: "kg" }
+];
+
+// 2.KHAI BÁO ĐỊNH LƯỢNG MENU
+const RECIPES = {
+    // --- MÓN ĐƠN ---
+    tuy_tam: { banh_pho: 150, thit_bo: 65, nuoc_dung: 350 },
+    tuy_thuong: { banh_pho: 200, thit_bo: 65, nuoc_dung: 350 },
+    hoa_chau: { trung: 1 },
+    tiem_thuy: { trung: 1 },
+    quay: { quay: 4 },
+
+    // --- COMBO ---
+    combo_thuong_thuy: { 
+        banh_pho: 200, thit_bo: 65, nuoc_dung: 350,
+        trung: 1 
+    },
+    combo_tam_chau: { 
+        banh_pho: 150, thit_bo: 65, nuoc_dung: 350,
+        trung: 1 
+    },
+    combo_song_long: { 
+        banh_pho: 400, thit_bo: 130, nuoc_dung: 700,
+        trung: 2, quay: 4 
+    }
+};
+
+// 3.KHAI BÁO MENU
+const MENU_MASTER = [
+    // --- MENU ĐƠN ---
+    { id: "tuy_tam", ten: 'Túy Tâm', gia: 50000, loai: 'don', desc: 'Phở Thường', soldToday: 0, limit: 100 },
+    { id: "tuy_thuong", ten: 'Túy Thượng', gia: 80000, loai: 'don', desc: 'Phở Đặc Biệt', soldToday: 0, limit: 50 },
+    { id: "hoa_chau", ten: 'Túy Long Hỏa Châu', gia: 10000, loai: 'don', desc: 'Trứng Chần', soldToday: 0, limit: 30 },
+    { id: "tiem_thuy", ten: 'Túy Long Tiềm Thủy', gia: 20000, loai: 'don', desc: 'Trứng Hấp', soldToday: 0, limit: 30 },
+    { id: "quay", ten: 'Quẩy', gia: 10000, loai: 'don', desc: '4 chiếc', soldToday: 0, limit: 200 },
+
+    // --- COMBO ---
+    { id: "combo_thuong_thuy", ten: 'Combo Thượng Thủy', gia: 89000, loai: 'combo', desc: 'Túy Thượng + Túy Long Tiềm Thủy', soldToday: 0, limit: 20 },
+    { id: "combo_tam_chau", ten: 'Combo Tâm Châu', gia: 55000, loai: 'combo', desc: 'Túy Tâm + Túy Long Hỏa Châu', soldToday: 0, limit: 25 },
+    { id: "combo_song_long", ten: 'Combo Song Long Hội Tụ', gia: 175000, loai: 'combo', desc: '2 Túy Thượng + 2 Túy Long Tiềm Thủy + quẩy', soldToday: 0, limit: 10 }
+];
+
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAtwr87l4pjnInOvL_9TMkBRi-xzkp2YGA",
+  authDomain: "pho-tuy.firebaseapp.com",
+  databaseURL: "https://pho-tuy-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pho-tuy",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let TABLES = [], MENU = [], KHO = [], HOIVIEN = [], CHITIEU = [], currentTableId = null;
+
+// LOAD REALTIME
+// 🔥 SYNC KHO -> FIREBASE (Kiểm tra nếu kho trống thì đẩy KHO_MASTER lên)
+db.ref("kho").once("value").then(s => {
+    const data = s.val();
+    // Nếu kho chưa có hoặc số lượng món ít hơn 6, thì ép cập nhật KHO_MASTER
+    if (!data || Object.keys(data).length < 6) { 
+        db.ref("kho").set(KHO_MASTER);
+        console.log("📦 Đã ép cập nhật 6 món kho lên Firebase!");
+    }
+});
+
+// LOAD REALTIME
+// 🔥 SYNC MENU CODE -> FIREBASE
+db.ref("menu").once("value").then(s => {
+    const firebaseMenu = s.val();
+    if (!firebaseMenu) {
+        db.ref("menu").set(MENU_MASTER);
+        return;
+    }
+
+    let updates = {};
+
+    Object.keys(firebaseMenu).forEach(key => {
+        let item = firebaseMenu[key];
+
+        // nếu thiếu field thì thêm, KHÔNG reset soldToday
+        if (item.limit === undefined) updates[`${key}/limit`] = 100;
+        if (item.gia === undefined) updates[`${key}/gia`] = 0;
+    });
+
+    if (Object.keys(updates).length > 0) {
+        db.ref("menu").update(updates);
+    }
+});
+// 4.KHAI BÁO TABLE
+db.ref("tables").on("value", s => {
+    if (!s.val()) {
+        const defaultTables = [
+            // BÀN (ID 1-8)
+            {id:1,name:"Bàn 1",status:"empty",type:"table"},
+            {id:2,name:"Bàn 2",status:"empty",type:"table"},
+            {id:3,name:"Bàn 3",status:"empty",type:"table"},
+            {id:4,name:"Bàn 4",status:"empty",type:"table"},
+            {id:5,name:"Bàn 5",status:"empty",type:"table"},
+            {id:6,name:"Bàn 6",status:"empty",type:"table"},
+            {id:7,name:"Bàn 7",status:"empty",type:"table"},
+            {id:8,name:"Bàn 8",status:"empty",type:"table"},
+
+            // BAR (ID 9-13)
+            {id:9,name:"Bar 1",status:"empty",type:"bar"},
+            {id:10,name:"Bar 2",status:"empty",type:"bar"},
+            {id:11,name:"Bar 3",status:"empty",type:"bar"},
+            {id:12,name:"Bar 4",status:"empty",type:"bar"},
+            {id:13,name:"Bar 5",status:"empty",type:"bar"},
+        ];
+        db.ref("tables").set(defaultTables);
+        TABLES = defaultTables;
+    } else {
+        TABLES = s.val();
+    }
+
+    // 1. Vẽ lại sơ đồ bàn (Để cập nhật màu sắc)
+    renderTables();
+
+    // 2. CẬP NHẬT LẠI NÚT BẤM (CỰC KỲ QUAN TRỌNG)
+    // Mỗi khi dữ liệu bàn trên Firebase thay đổi, ta phải kiểm tra lại
+    // bàn đang chọn để hiện nút đúng với trạng thái mới nhất.
+    if (currentTableId) {
+        capNhatNut();
+    }
+});
+db.ref("menu").on("value", s => { MENU = s.val() || []; renderMenu(); });
+db.ref("kho").on("value", s => { KHO = s.val() || []; renderKho(); });
+db.ref("hoivien").on("value", s => { HOIVIEN = []; s.forEach(c => { HOIVIEN.push({id:c.key, ...c.val()}) }); renderHoiVien(); });
+db.ref("chitieu").on("value", s => { CHITIEU = []; s.forEach(c => { CHITIEU.push({id:c.key, ...c.val()}) }); renderChiTieu(); });
+
+// TABS
+
+/* 6.CHUYỂN TAB*/
+
+function switchTab(id, btn) {
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+}
+
+/* 5.📦 VẼ KHO */
+function renderKho() {
+    let h = ""; 
+    KHO.forEach((k, i) => {
+        const isLow = k.ton <= (k.limit || 0);
+        const warningClass = isLow ? "blink-red" : "";
+
+        h += `<tr>
+                <td style="text-align:left; font-weight:500; padding-left:15px;">${k.ten}</td>
+                <td class="${warningClass}"><b>${Number(k.ton).toFixed(1)}</b></td>
+                
+                <!-- Số lượng thêm -->
+                <td>
+                    <input type="number" id="input-kho-${i}" value="0" 
+                           style="width:45px; text-align:center; border:none; background:#f1f3f5; border-radius:6px; padding:6px 0;">
+                </td>
+                
+                <!-- NÚT NẰM NGANG TẠI ĐÂY -->
+                <td>
+                    <div class="action-group-horizontal">
+                        <button class="btn-action btn-plus" onclick="changeKho(${i}, 1)">+</button>
+                        <button class="btn-action btn-minus" onclick="changeKho(${i}, -1)">-</button>
+                    </div>
+                </td>
+                
+                <!-- Giới hạn -->
+                <td>
+                    <input type="number" value="${k.limit || 0}" 
+                           style="width:40px; text-align:center; border:none; background:transparent; color:#bbb;"
+                           onchange="updateLimit(${i}, this.value)">
+                </td>
+                
+                <td style="color:#ccc; font-size:12px;">${k.dvt}</td>
+              </tr>`; 
+    });
+    document.getElementById("stock-body").innerHTML = h;
+}
+/* 🛠 CẬP NHẬT KHO LÊN FIREBASE */
+/* 🛠 HÀM CẬP NHẬT KHO MỚI (Lấy dữ liệu từ ô Input) */
+/* 🛠 HÀM CẬP NHẬT KHO CÓ XÁC NHẬN */
+
+/* 7.CHANGE KHO */
+function changeKho(index, direction) {
+    const inputElement = document.getElementById(`input-kho-${index}`);
+    const amount = parseFloat(inputElement.value); // Dùng parseFloat để nhập được số lẻ (ví dụ 0.5kg thịt)
+    const item = KHO[index];
+
+    if (isNaN(amount) || amount <= 0) {
+        alert("Vui lòng nhập số lượng!");
+        return;
+    }
+
+    if (!confirm(`Bạn muốn thay đổi kho cho ${item.ten}?`)) return;
+
+    // Tính toán và ép về kiểu số có 1 chữ số thập phân
+    let newTon = parseFloat((item.ton + (amount * direction)).toFixed(1));
+
+    if (newTon < 0) {
+        alert("Kho không đủ!");
+        return;
+    }
+
+    db.ref("kho/" + index).update({ ton: newTon }).then(() => {
+        inputElement.value = 0;
+    });
+}
+
+/* 8.HÀM CẬP NHẬT GIỚI HẠN */
+function updateLimit(index, value) {
+    const newLimit = parseInt(value);
+    if (isNaN(newLimit)) return;
+
+    db.ref("kho/" + index).update({ limit: newLimit })
+      .then(() => console.log("Đã cập nhật mức giới hạn mới"));
+}
+/* 9.vẽ hội viên */
+function renderHoiVien() {
+    let h = "";
+    HOIVIEN.forEach((v) => {
+        // Tính toán hiển thị điểm
+        const diem = v.diem_tich_luy || 0;
+        const progress = `${diem}/10`;
+        // Nếu đủ 10 bát thì chữ "Tích lũy" đổi sang màu đỏ để báo hiệu tặng quà
+        const colorProgress = diem >= 10 ? "#d32f2f" : "#2e7d32"; 
+
+        h += `
+            <tr style="border-bottom: 1px solid #eee;">
+                <!-- CỘT 1: THÔNG TIN TÍCH LŨY -->
+                <td style="padding: 12px 0; width: 45%; text-align: left;">
+                    <b style="color: #d32f2f; font-size: 15px;">${v.ten}</b><br>
+                    <div style="font-size: 11px; margin-top: 4px; line-height: 1.4;">
+                        <span style="color: ${colorProgress}; font-weight: bold;">
+                            🥣 Tích lũy: ${progress} bát
+                        </span><br>
+                        <small style="color:#888">(Tâm: ${v.bat_tam || 0} | Thượng: ${v.bat_thuong || 0})</small>
+                    </div>
+                </td>
+
+                <!-- CỘT 2: SĐT & NGÀY SINH -->
+                <td style="text-align: center; width: 35%; font-size: 13px; color: #444;">
+                    <b>${v.sdt}</b><br>
+                    <small style="color:#aaa">🎂 ${v.ngaysinh || '-'}</small>
+                </td>
+
+                <!-- CỘT 3: NÚT ICON (KHÔNG VIỀN) -->
+                <td style="text-align: right; width: 20%;">
+                    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                        <!-- Nút Sửa Icon -->
+                        <button onclick="chuanBiSua('${v.id}')" 
+                                title="Sửa"
+                                style="border:none; background:none; cursor:pointer; font-size:18px; padding:0;">
+                            📝
+                        </button>
+                        <!-- Nút Xóa Icon -->
+                        <button onclick="xoaHoiVien('${v.id}')" 
+                                title="Xóa"
+                                style="border:none; background:none; cursor:pointer; font-size:18px; padding:0;">
+                            🗑️
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    });
+    document.getElementById("ds-hoi-vien-body").innerHTML = h;
+}
+
+/* 10.xóa hội viên*/
+function xoaHoiVien(id) {
+    if (confirm("Bạn có chắc chắn muốn xóa hội viên này không?")) {
+        // Trỏ thẳng vào nhánh hoivien/id_cua_khach để xóa
+        db.ref("hoivien/" + id).remove()
+            .then(() => {
+                console.log("Đã xóa hội viên thành công");
+            })
+            .catch((error) => {
+                alert("Lỗi khi xóa: " + error.message);
+            });
+    }
+}
+
+/* 11.cộng điểm hội viên*/
+function cộngĐiểmHộiViên(sdtKhach, soBatAn) {
+    // 1. Tìm hội viên có số điện thoại tương ứng
+    const hv = HOIVIEN.find(h => h.sdt === sdtKhach);
+    if (hv) {
+        const newDiem = (hv.diem_tich_luy || 0) + soBatAn;
+        
+        // 2. Cập nhật lên Firebase
+        db.ref("hoivien/" + hv.id).update({
+            diem_tich_luy: newDiem
+        }).then(() => {
+            if (newDiem >= 10) {
+                alert(`Khách ${hv.ten} đã đủ 10 bát! Hãy tặng khách 1 bát miễn phí nhé.`);
+            }
+        });
+    }
+}
+
+/*12. vẽ chi tiêu*/
+function renderChiTieu() {
+    let h = "", total = 0;
+    CHITIEU.sort((a,b)=> new Date(b.ngay) - new Date(a.ngay)).forEach(c => {
+        total += parseInt(c.tien.replace(/\D/g,''));
+        h += `<tr><td>${c.ngay.split('-').reverse().join('/')}</td><td>${c.ten}</td><td>${c.tien}</td><td><button onclick="xoaChiTieu('${c.id}')">X</button></td></tr>`;
+    });
+    document.getElementById("ds-chi-tieu-body").innerHTML = h;
+    document.getElementById("tong-chi-thang").innerText = total.toLocaleString() + "đ";
+}
+
+// LOGIC FUNCTIONS
+let orderListener = null;
+
+
+/*13. Chọn bàn */
+function selectTable(id) {
+    currentTableId = id;
+    const currentTable = TABLES.find(t => String(t.id) === String(id));
+    if (!currentTable) return;
+
+    // 1. Lấy mã giảm giá đã lưu của bàn này
+    currentDiscountPercent = currentTable.discount || 0; 
+    
+    // 2. Cập nhật lại thanh Select cho đúng số đã lưu
+    const couponSelect = document.getElementById("coupon-select");
+    if (couponSelect) couponSelect.value = currentDiscountPercent.toString();
+
+    document.getElementById("table-header").innerText = currentTable.name;
+
+    capNhatNut();
+
+    if (orderListener) orderListener.off();
+    orderListener = db.ref("orders/" + id);
+    orderListener.on("value", s => {
+        // 3. Khi vẽ đơn hàng, renderOrder sẽ lấy currentDiscountPercent vừa nạp ở trên
+        renderOrder(s.val() || []);
+        capNhatNut();
+    });
+
+    renderTables();
+}
+
+
+
+
+/*14.Thêm móm*/
+function addItem(index) {
+    if (!currentTableId) return alert("Vui lòng chọn bàn!");
+
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        let items = s.val() || [];
+
+        const monDangBam = MENU[index];
+        if (!monDangBam) return;
+
+        // ===== 1. CHECK HẾT HÀNG =====
+        if (monDangBam.limit > 0) {
+            let conLai = (Number(monDangBam.limit) || 0) - (Number(monDangBam.soldToday) || 0);
+            if (conLai <= 0) {
+                return alert(`❌ HẾT HÀNG: [${monDangBam.ten.toUpperCase()}]`);
+            }
+        }
+
+        // ===== 2. LOGIC HỘI VIÊN (GIỮ NGUYÊN TỪ CODE CŨ) =====
+        const laTuyTam =
+            monDangBam.ten.includes("Túy Tâm") ||
+            monDangBam.ten.includes("Tâm Châu");
+
+        const laTuyThuong =
+            monDangBam.ten.includes("Túy Thượng") ||
+            monDangBam.ten.includes("Thượng Thủy") ||
+            monDangBam.ten.includes("Song Long");
+
+        let dsHoiVien = JSON.parse(localStorage.getItem('phoTuyMembers')) || [];
+
+        // ⚠️ bạn chưa có d.khach → tạm bỏ hoặc thay bằng input sau
+        let kh = dsHoiVien.find(h => false);
+
+        if (kh && (laTuyTam || laTuyThuong)) {
+            let diemTam = (parseInt(kh.diemTam) || 0);
+            let diemThuong = (parseInt(kh.diemThuong) || 0);
+
+            if (monDangBam.ten.includes("Song Long")) {
+                diemThuong += 2;
+            } else if (laTuyThuong) {
+                diemThuong += 1;
+            } else if (laTuyTam) {
+                diemTam += 1;
+            }
+
+            kh.diemTam = diemTam;
+            kh.diemThuong = diemThuong;
+
+            let tongDiem = diemTam + diemThuong;
+
+            // MỐC 5
+            if (tongDiem >= 5 && !kh.daNhanTrung) {
+                items.push({
+                    ten: "Túy Long Hỏa Châu",
+                    gia: 0,
+                    sl: 1,
+                    id: Date.now(),
+                    isReward: true,
+                    note: "Quà tặng mốc 5"
+                });
+
+                kh.daNhanTrung = true;
+                alert(`🎯 Tặng trứng cho ${kh.ten}`);
+            }
+
+            // MỐC 10
+            if (tongDiem >= 10 && !kh.loaiQuaPho) {
+                kh.loaiQuaPho =
+                    (diemThuong >= diemTam) ? "UPGRADE_FREE" : "UPGRADE_PRICE";
+            }
+
+            // MỐC 11
+            if (tongDiem >= 11) {
+                let giaUuDai =
+                    (kh.loaiQuaPho === "UPGRADE_FREE") ? 0 : 50000;
+
+                items.push({
+                    ten: "Túy Thượng Ưu Đãi",
+                    gia: giaUuDai,
+                    sl: 1,
+                    id: Date.now(),
+                    isReward: true
+                });
+
+                kh.diemTam = 0;
+                kh.diemThuong = 0;
+                kh.loaiQuaPho = null;
+                kh.daNhanTrung = false;
+
+                alert(`🎁 Khách nhận ưu đãi!`);
+            }
+
+            localStorage.setItem('phoTuyMembers', JSON.stringify(dsHoiVien));
+        }
+
+        // ===== 3. THÊM MÓN (GIỐNG CODE CŨ) =====
+      let itemTonTai = items.find(i => i.id_mon === monDangBam.id && !i.isReward);
+
+if (itemTonTai) {
+    itemTonTai.sl += 1;
+} else {
+    items.push({
+        ...monDangBam,
+        id_mon: monDangBam.id,
+        id: Date.now(),
+        sl: 1
+    });
+}
+
+        // ===== 4. LƯU FIREBASE =====
+        db.ref("orders/" + currentTableId).set(items);
+
+       updateStatus(currentTableId, "ordering");
+
+// FIX
+setTimeout(() => {
+    renderOrder(items);
+}, 100);
+    });
+}
+
+
+/*15.Vẽ order*/
+function renderOrder(items) {
+    const orderItems = items || [];
+    let h = "";
+    let sub = 0;
+
+    // 1. VẼ DANH SÁCH MÓN
+    orderItems.forEach((item, index) => {
+        const sl = item.sl || 1;
+        const gia = item.gia || 0;
+        sub += (gia * sl);
+
+        h += `
+        <div style="padding:10px; border-bottom:1px dashed #eee;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div><b>${item.ten}</b> ${sl > 1 ? `<span style="color:#666"> x${sl}</span>` : ""}</div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <b>${(gia * sl).toLocaleString()}đ</b>
+                    <button onclick="xoaMon(${index})" style="background:#ff5252;color:#fff;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;">X</button>
+                </div>
+            </div>
+        </div>`;
+    });
+
+    document.getElementById("order-container").innerHTML = h || `<div style="text-align:center;color:#ccc;margin-top:20px;">Chưa có món ăn</div>`;
+
+    // 2. TÍNH TOÁN TIỀN (BAO GỒM GIẢM GIÁ & THUẾ)
+    const discountAmount = Math.round(sub * (currentDiscountPercent / 100));
+    const subAfterDiscount = sub - discountAmount;
+    const tax = Math.round(subAfterDiscount * 0.02); // Thuế 2% tính sau giảm giá
+    const total = subAfterDiscount + tax;
+
+    // Hiển thị ra các ô ID tương ứng trong HTML mới
+    if(document.getElementById("sub-total")) document.getElementById("sub-total").innerText = sub.toLocaleString() + "đ";
+    if(document.getElementById("discount-val")) document.getElementById("discount-val").innerText = "-" + discountAmount.toLocaleString() + "đ";
+    if(document.getElementById("tax-val")) document.getElementById("tax-val").innerText = tax.toLocaleString() + "đ";
+    if(document.getElementById("total-price")) document.getElementById("total-price").innerText = total.toLocaleString();
+
+    // 3. ĐIỀU KHIỂN NÚT (Giữ nguyên logic của bạn)
+    const btnPrint = document.getElementById('step-print');
+    const btnPay = document.getElementById('step-pay');
+    const btnClear = document.getElementById('step-clear');
+    const extra = document.getElementById('extra-actions');
+
+    [btnPrint, btnPay, btnClear, extra].forEach(el => { if(el) el.style.display = 'none'; });
+
+    if (orderItems.length > 0) {
+        if(extra) extra.style.display = 'flex'; // Chỉnh lại flex cho nằm ngang
+        const table = TABLES.find(t => t.id === currentTableId);
+        if (table?.status === 'ordering') btnPrint.style.display = 'block';
+        else if (['printed', 'eating'].includes(table?.status)) btnPay.style.display = 'block';
+    } else {
+        const table = TABLES.find(t => t.id === currentTableId);
+        if (table?.status === 'paid') btnClear.style.display = 'block';
+    }
+}
+
+/*16.sửa ghi chú*/
+function suaNote(index, value) {
+    if (!currentTableId) return;
+
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        let items = s.val() || [];
+
+        if (items[index]) {
+            items[index].note = value;
+        }
+
+        db.ref("orders/" + currentTableId).set(items);
+    });
+}
+
+/*17.Tặng quà*/
+function tangRiengLe(index) {
+    if (!currentTableId) return;
+
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        let items = s.val() || [];
+
+        const item = items[index];
+        if (!item) return;
+
+        items.push({
+            ten: item.ten + " (Tặng)",
+            gia: 0,
+            sl: 1,
+            isReward: true,
+            id: Date.now()
+        });
+
+        db.ref("orders/" + currentTableId).set(items);
+    });
+}
+/*18.CHUYỂN BƯỚC*/
+function chuyenBuoc(st) {
+    if (!currentTableId) return;
+
+    db.ref("orders/" + currentTableId).once("value")
+    .then(snapshot => {
+        let items = snapshot.val() || [];
+
+        // =========================
+        // 1. IN BẾP
+        // =========================
+        if (st === "printed") {
+    if (!confirm("Xác nhận in bếp & Trừ suất ăn?")) return Promise.reject("cancel");
+
+    return db.ref("menu").once("value")
+    .then(menuSnap => {
+        let menuFromServer = menuSnap.val();
+        if (!menuFromServer) throw "Không có menu!";
+
+        const updateSold = (targetId, quantity) => {
+            for (let key in menuFromServer) {
+                if (menuFromServer[key].id === targetId) {
+                    let hienTai = Number(menuFromServer[key].soldToday) || 0;
+                    menuFromServer[key].soldToday = hienTai + Number(quantity);
+                }
+            }
+        };
+
+        items.forEach(item => {
+            const idGoc = item.id_mon || item.id;
+
+            // 🎯 MÓN LẺ
+            if (idGoc === "tuy_tam" || idGoc === "tuy_thuong") {
+                updateSold(idGoc, item.sl);
+            }
+
+            // 🎯 COMBO
+            if (idGoc === "combo_tam_chau") updateSold("tuy_tam", item.sl);
+            if (idGoc === "combo_thuong_thuy") updateSold("tuy_thuong", item.sl);
+            if (idGoc === "combo_song_long") updateSold("tuy_thuong", item.sl * 2);
+        });
+
+        // 🔥 QUAN TRỌNG: set lại đúng object, không phải array
+        return db.ref("menu").set(menuFromServer);
+    })
+    .then(() => updateStatus(currentTableId, "eating"))
+    .then(() => {
+        alert("✅ Đã in bếp & Trừ suất!");
+        if (typeof renderStockStatus === "function") renderStockStatus();
+        capNhatNut();
+    })
+    .catch(err => {
+        console.error("Lỗi:", err);
+    });
+}
+
+        // =========================
+        // 2. THANH TOÁN
+        // =========================
+        else if (st === "paid") {
+            let subTotal = items.reduce((s, i) => s + (i.gia * i.sl), 0);
+            let finalTotal = subTotal + Math.round(subTotal * 0.02);
+
+            if (!confirm(`Xác nhận thanh toán: ${finalTotal.toLocaleString()}đ?\n(Đã bao gồm 2%)`)) {
+                return Promise.reject("cancel");
+            }
+
+            const currentTable = TABLES.find(t => t.id == currentTableId);
+
+            // 🎯 TÍNH ĐIỂM
+            if (currentTable && currentTable.customerId) {
+                let soBat = items.reduce((sum, i) => {
+                    const idGoc = i.id_mon || i.id;
+                    let heSo = (idGoc === 'combo_song_long') ? 2 : (i.isReward ? 0 : 1);
+                    return sum + (i.sl * heSo);
+                }, 0);
+
+                if (soBat > 0) cộngĐiểmHộiViên(currentTable.customerId, soBat);
+            }
+
+            // 🎯 TRỪ KHO
+            items.forEach(i => {
+                const idThucTe = i.id_mon || i.id;
+
+                if (idThucTe && !String(idThucTe).includes(Date.now().toString().substring(0,6))) {
+                    truKhoMoi(idThucTe, i.sl);
+                } else {
+                    if (i.ten.includes("Hỏa Châu")) truKhoMoi("hoa_chau", i.sl);
+                }
+            });
+
+            // Reset input
+            let input = document.getElementById('order-customer-input');
+            if (input) input.value = "";
+
+            return updateStatus(currentTableId, "paid", true)
+            .then(() => {
+                alert("✅ Thanh toán xong!");
+                capNhatNut();
+            });
+        }
+
+        // =========================
+        // 3. DỌN BÀN
+        // =========================
+        else if (st === "empty") {
+            if (!confirm("Đã dọn bàn?")) return Promise.reject("cancel");
+
+            const tableIdx = TABLES.findIndex(t => String(t.id) === String(currentTableId));
+
+            return db.ref("orders/" + currentTableId).remove()
+            .then(() => {
+                if (tableIdx !== -1) {
+                    return Promise.all([
+                        db.ref(`tables/${tableIdx}/discount`).set(0),
+                        db.ref(`tables/${tableIdx}/customerName`).set("")
+                    ]);
+                }
+            })
+            .then(() => {
+                if (typeof renderOrder === "function") renderOrder([]);
+                document.getElementById("total-price").innerText = "0";
+                currentDiscountPercent = 0;
+
+                return updateStatus(currentTableId, "empty", true);
+            })
+            .then(() => {
+                capNhatNut();
+            });
+        }
+    })
+    .catch(err => {
+        if (err !== "cancel") {
+            console.error("Lỗi:", err);
+            alert("❌ Có lỗi xảy ra!");
+        }
+    });
+}
+
+// 19.Cập nhật hàm updateStatus để xóa tên khách trên Firebase
+function updateStatus(id, st, clearCustomer = false) {
+    const idx = TABLES.findIndex(t => t.id == id);
+    if (idx === -1) return Promise.resolve(); // Nếu không thấy bàn thì thôi
+
+    let updateData = { status: st };
+    if (clearCustomer) {
+        updateData.customerName = "";
+        updateData.customerId = "";
+    }
+
+    // Trả về một "lời hứa" (Promise) để hàm chuyenBuoc có thể đợi
+    return db.ref("tables/" + idx).update(updateData);
+}
+
+/*20.CẬP NHẬT NÚT*/
+function capNhatNut() {
+    if (!currentTableId) return;
+
+    // Ép cả 2 về String để so sánh chuẩn 100%
+    const table = TABLES.find(t => String(t.id) === String(currentTableId));
+    
+    if (!table) {
+        console.log("❌ Không tìm thấy bàn ID:", currentTableId);
+        return;
+    }
+
+    const st = table.status;
+
+    // Truy cập trực tiếp vào style
+    const btnPrint = document.getElementById("step-print");
+    const btnPay = document.getElementById("step-pay");
+    const btnClear = document.getElementById("step-clear");
+
+    if(!btnPrint || !btnPay || !btnClear) return;
+
+    // Ẩn tất cả trước
+    btnPrint.style.display = "none";
+    btnPay.style.display = "none";
+    btnClear.style.display = "none";
+
+    // Hiện theo trạng thái
+    if (st === "ordering") {
+        btnPrint.style.display = "block";
+    }
+    else if (st === "eating" || st === "printed") {
+        btnPay.style.display = "block";
+    }
+    else if (st === "paid") {
+        btnClear.style.display = "block";
+    }
+    
+    console.log("🔄 Đã cập nhật nút cho bàn:", currentTableId, "Trạng thái:", st);
+}
+
+/*21.PAY*/
+function pay() {
+    if(!currentTableId) return;
+    updateStatus(currentTableId, "clear");
+    setTimeout(() => { db.ref("orders/" + currentTableId).remove(); updateStatus(currentTableId, "empty"); alert("Xong!"); }, 1000);
+}
+
+/*22.ĐỊNH DẠNG TIỀN*/
+function dinhDangTien(el) {
+    let v = el.value.replace(/\D/g, "");
+    el.value = v.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+/*23.Thêm chi tiêu*/
+function themChiTieu() {
+    const ten = document.getElementById("cp-ten").value, tien = document.getElementById("cp-tien").value, ngay = document.getElementById("cp-ngay").value;
+    if(ten && tien && ngay) { db.ref("chitieu").push({ten, tien, ngay, sl: document.getElementById("cp-sl").value}); }
+}
+
+let dangSuaId = null; // Biến lưu ID hội viên đang được sửa
+
+// 1. Khi nhấn nút 📝: Đẩy dữ liệu lên Form
+
+
+/*24.SỬA HÔI VIÊN*/
+function chuanBiSua(id) {
+    const hv = HOIVIEN.find(item => item.id === id);
+    if (!hv) return;
+
+    // Đổ dữ liệu vào các ô input
+    document.getElementById('hv-ten').value = hv.ten;
+    document.getElementById('hv-sdt').value = hv.sdt;
+    document.getElementById('hv-ngaysinh').value = hv.ngaysinh || "";
+    document.getElementById('hv-sothich').value = hv.sothich || "";
+
+    // Đổi trạng thái nút bấm
+    dangSuaId = id;
+    const btn = document.querySelector('.btn-add-member');
+    btn.innerHTML = "💾 CẬP NHẬT THÔNG TIN";
+    btn.style.backgroundColor = "#1976d2"; // Đổi sang màu xanh dương cho dễ phân biệt
+    
+    // Cuộn lên đầu form cho dễ nhìn
+    document.querySelector('.member-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+// 2. Sửa lại hàm themHoiVien để xử lý cả "Thêm" và "Lưu"
+function themHoiVien() {
+    const ten = document.getElementById('hv-ten').value;
+    const sdt = document.getElementById('hv-sdt').value;
+    const ngaysinh = document.getElementById('hv-ngaysinh').value;
+    const sothich = document.getElementById('hv-sothich').value;
+
+    if (!ten || !sdt) {
+        alert("Vui lòng nhập tên và số điện thoại!");
+        return;
+    }
+
+    // 👉 ĐẶT ĐOẠN CODE ĐÓ TẠI ĐÂY
+    const data = { 
+        ten, 
+        sdt, 
+        ngaysinh, 
+        sothich, 
+        diem_tich_luy: 0, // Mặc định mới vào là 0 bát
+        bat_tam: 0,       
+        bat_thuong: 0     
+    };
+
+    if (dangSuaId) {
+        // Nếu đang sửa thì chỉ cập nhật thông tin cơ bản, không reset điểm của người ta
+        const dataSua = { ten, sdt, ngaysinh, sothich }; 
+        db.ref("hoivien/" + dangSuaId).update(dataSua).then(() => {
+            alert("Đã cập nhật!");
+            resetFormHoiVien();
+        });
+    } else {
+        // Nếu thêm mới thì dùng biến data có điểm tích lũy = 0
+        db.ref("hoivien").push(data).then(() => {
+            alert("Đã thêm hội viên mới!");
+            resetFormHoiVien();
+        });
+    }
+}
+
+//25.Hàm xóa trắng form sau khi làm xong
+function resetFormHoiVien() {
+    document.getElementById('hv-ten').value = "";
+    document.getElementById('hv-sdt').value = "";
+    document.getElementById('hv-ngaysinh').value = "";
+    document.getElementById('hv-sothich').value = "";
+    
+    dangSuaId = null;
+    const btn = document.querySelector('.btn-add-member');
+    btn.innerHTML = "+ THÊM HỘI VIÊN MỚI";
+    btn.style.backgroundColor = "#2e7d32"; // Trả về màu xanh lá
+}
+//26.Hàm tìm kiếm hội viên khi gõ
+function searchHoiVien(keyword) {
+    const dropdown = document.getElementById('customer-dropdown');
+    if (!keyword) { dropdown.style.display = 'none'; return; }
+
+    const results = HOIVIEN.filter(h => 
+        h.ten.toLowerCase().includes(keyword.toLowerCase()) || h.sdt.includes(keyword)
+    );
+
+    if (results.length > 0) {
+        dropdown.innerHTML = results.map(h => `
+            <div onclick="chonKhachChoBan('${h.id}', '${h.ten}')" 
+                 style="padding: 10px; border-bottom: 1px solid #f5f5f5; cursor: pointer;">
+                <b>${h.ten}</b> - ${h.sdt}
+            </div>
+        `).join('');
+        dropdown.style.display = 'block';
+    } else {
+        dropdown.style.display = 'none';
+    }
+}
+
+//27.Hàm gắn khách vào bàn đang chọn
+function chonKhachChoBan(hId, hTen) {
+    if (!currentTableId) { alert("Vui lòng chọn bàn trước!"); return; }
+
+    // Tìm vị trí bàn hiện tại trong mảng TABLES
+    const tableIndex = TABLES.findIndex(t => t.id == currentTableId);
+    if (tableIndex > -1) {
+        // Cập nhật tên khách vào bàn trên Firebase
+        db.ref("tables/" + tableIndex).update({
+            customerName: hTen,
+            customerId: hId
+        });
+    }
+
+    // Reset ô nhập và ẩn danh sách
+    document.getElementById('order-customer-input').value = hTen;
+    document.getElementById('customer-dropdown').style.display = 'none';
+}
+
+
+
+/*28.Xóa chi tiêu*/
+function xoaChiTieu(id) { if(confirm("Xóa?")) db.ref("chitieu/"+id).remove(); }
+
+/*29.xóa hội viên*/
+function xoaHV(id) { if(confirm("Xóa?")) db.ref("hoivien/"+id).remove(); }
+
+/*30.Sửa kho*/
+function editKho(i, v) { KHO[i].ton += v; db.ref("kho").set(KHO); }
+
+
+/*31.Cập nhật giờ*/
+function updateClock(){
+    const now = new Date();
+
+    document.getElementById("clock-time").innerText =
+        now.toLocaleTimeString("vi-VN");
+
+    document.getElementById("clock-date").innerText =
+        now.toLocaleDateString("vi-VN");
+}
+
+setInterval(updateClock,1000);
+updateClock();
+
+/*32.vẽ stock*/
+function renderStock(){
+    let h = "";
+    let warning = "";
+
+    MENU.forEach(m => {
+        const con = m.limit - (m.soldToday || 0);
+
+        h += `<div>${m.ten}: ${con}/${m.limit}</div>`;
+
+        if(con <= 5){
+            warning += `⚠️ ${m.ten} sắp hết<br>`;
+        }
+    });
+
+    document.getElementById("stock-display-list").innerHTML = h;
+    document.getElementById("stock-warning-box").innerHTML = warning;
+}
+let currentMenuTab = 'don'; // Mặc định tab đầu tiên
+
+
+/*33.switchMenuTab*/
+function switchMenuTab(loai) {
+    currentMenuTab = loai;
+
+    // Lấy 2 nút bằng ID của bạn
+    const btnDon = document.getElementById("btn-don");
+    const btnCombo = document.getElementById("btn-combo");
+
+    if (loai === 'don') {
+        btnDon.style.background = "#2e7d32"; btnDon.style.color = "#fff";
+        btnCombo.style.background = "#eee"; btnCombo.style.color = "#333";
+    } else {
+        btnCombo.style.background = "#2e7d32"; btnCombo.style.color = "#fff";
+        btnDon.style.background = "#eee"; btnDon.style.color = "#333";
+    }
+
+    renderMenu(); // Vẽ lại danh sách món
+}
+
+/*34.Vẽ menu*/
+function renderMenu() {
+    const container = document.getElementById('menu-list');
+    if (!container) return;
+
+    container.innerHTML = MENU.map((mon, index) => {
+        // Khớp tab: currentMenuTab (don/combo)
+        if ((mon.loai || 'don') !== currentMenuTab) return '';
+
+        let limit = Number(mon.limit) || 0;
+        let sold = Number(mon.soldToday) || 0;
+        let conLai = limit - sold;
+        let isHet = conLai <= 0;
+
+        // --- 1. XỬ LÝ MÔ TẢ ĐÚNG NHƯ BẠN YÊU CẦU ---
+        let moTaHienThi = "";
+        let tenLoai = ""; 
+
+        if (mon.ten.includes('Túy Tâm')) {
+            tenLoai = "Phở thường";
+            moTaHienThi = `<div class="scroll-container"><div class="scroll-text">Nước dùng thanh ngọt, thịt bò tươi thơm ngon, đậm đà vị truyền thống ✨</div></div>`;
+        } else if (mon.ten.includes('Túy Thượng')) {
+            tenLoai = "Phở đặc biệt";
+            moTaHienThi = `<div class="scroll-container"><div class="scroll-text">Thưởng thức tinh túy từ phần thịt lõi rùa quý hiếm, mềm tan trong thực quản 💎</div></div>`;
+        } else if (mon.ten.includes('Túy Long Hỏa Châu')) {
+            tenLoai = "Trứng chần";
+            moTaHienThi = `<div class="scroll-container"><div class="scroll-text">Trứng gà tươi chần trong nước dùng thanh ngọt, điểm xuyết hành lá xanh mướt ✨</div></div>`;
+        } else if (mon.ten.includes('Túy Long Tiềm Thủy')) {
+            tenLoai = "Trứng hấp";
+            moTaHienThi = `<div class="scroll-container"><div class="scroll-text">Ngâm trong nước cốt sá sùng quý giá, hấp cách thủy chuẩn nhiệt độ lưu giữ tinh hoa 🥚</div></div>`;
+        } else if (mon.ten.includes('Quẩy')) {
+            moTaHienThi = `<div style="font-size: 11px; color: #666;">Giòn rụm, thơm ngon (4cái) </div>`;
+        } else if (mon.loai === 'combo') {
+            let slogan = mon.ten.includes('Thượng') ? 'Bậc quân tử thưởng thức tinh hoa ✨' : 
+                         (mon.ten.includes('Tâm') ? 'Năng lượng cho ngày mới ☀️' : 'Chiêu đãi bậc Đế Vương 👑');
+            let sColor = mon.ten.includes('Thượng') ? '#e65100' : (mon.ten.includes('Tâm') ? '#2e7d32' : '#d32f2f');
+            
+            moTaHienThi = `
+                <div style="font-size: 11px; color: #666; margin-bottom:2px;">${mon.desc || ''}</div>
+                <div class="scroll-container">
+                    <div class="scroll-text" style="color: ${sColor} !important; font-weight: bold;">${slogan}</div>
+                </div>`;
+        }
+
+        // --- 2. VẼ GIAO DIỆN ---
+        const laMauDo = (mon.ten.includes('Thượng') || mon.ten.includes('Tiềm Thủy'));
+        const mauNhanGia = laMauDo ? '#d32f2f' : '#000';
+
+        return `
+        <div class="menu-item ${mon.loai === 'combo' ? 'combo-neon-glow' : 'single-neon-glow'}" 
+             style="display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 12px; position: relative; border-radius:15px; background:#fff; ${isHet ? 'opacity: 0.5;' : ''}">
+            
+            <!-- Ảnh món ăn -->
+            <div style="width: 75px; height: 75px; flex-shrink: 0; overflow: hidden; border-radius: 12px; background: #f0f0f0;">
+                <img src="${mon.img || 'https://placeholder.com'}" style="width: 100%; height: 100%; object-fit: cover;">
+            </div>
+
+            <div class="menu-info" style="flex: 1; min-width: 0;"> 
+                <div style="font-weight: bold; font-size: 15px; color: #333; display: flex; align-items: baseline; gap: 5px;">
+                    ${mon.ten} 
+                    ${tenLoai ? `<span style="font-size: 10px; color: #888; font-weight: normal;">(${tenLoai})</span>` : ''}
+                </div>
+                
+                ${moTaHienThi} 
+                
+                <div style="margin-top: 6px;">
+                    <span class="price-tag" style="background:#ffeb3b; border-radius:20px; font-size: 13px; padding: 3px 12px; color: ${mauNhanGia}; font-weight: bold; display:inline-block;">
+                        ${mon.gia.toLocaleString()}đ
+                    </span>
+                </div>
+            </div>
+
+            <button onclick="addItem(${index})" ${isHet ? 'disabled' : ''} 
+                style="position: absolute; bottom: 10px; right: 10px; border: none; width: 30px; height: 30px; border-radius: 50%; color: white; cursor: pointer; font-size: 18px; font-weight: bold;
+                ${isHet ? "background: #ccc;" : (currentMenuTab === 'don' ? "background: #2e7d32;" : "background: #e65100;")} ">
+                ${isHet ? "✕" : "+"}
+            </button>
+        </div>`;
+    }).join('');
+}
+
+/*35.Xóa món*/
+function xoaMon(index) {
+    if (!currentTableId) return;
+
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        let items = s.val() || [];
+
+        // 1. Giảm số lượng hoặc xóa món
+        if (items[index] && items[index].sl > 1) {
+            items[index].sl -= 1; 
+        } else {
+            items.splice(index, 1);
+        }
+
+        // 2. Cập nhật lại đơn hàng lên Firebase
+        db.ref("orders/" + currentTableId).set(items).then(() => {
+            
+            // 3. KIỂM TRA: Nếu không còn món nào trong đơn
+            if (items.length === 0) {
+                // Đổi trạng thái bàn về "empty" để hiện màu xám
+                updateStatus(currentTableId, "empty");
+                
+                // Xóa tên khách nếu có để bàn sạch hoàn toàn
+                const tableIdx = TABLES.findIndex(t => t.id == currentTableId);
+                if (tableIdx !== -1) {
+                    db.ref(`tables/${tableIdx}/customerName`).remove();
+                }
+            }
+        });
+    });
+}
+
+
+/*36.Vẽ bàn*/
+function renderTables() {
+    let tH = "", bH = "";
+
+    TABLES.forEach(t => {
+        const isActive = t.id === currentTableId ? 'active-table' : '';
+        
+        // Mặc định bàn trống
+        let statusClass = "empty"; 
+        let statusText = "Trống";
+        let statusIcon = `<div class="status-circle color-empty"></div>`;
+
+        // Gán class để kích hoạt dải sáng xoay CSS
+        if (t.status === "ordering") {
+            statusClass = "ordering"; 
+            statusText = "Đang chọn";
+            statusIcon = `<div class="status-circle color-ordering"></div>`;
+        } 
+        else if (t.status === "eating" || t.status === "printed") {
+            statusClass = "eating"; 
+            statusText = "Đang ăn";
+            statusIcon = `<div class="status-circle color-eating"></div>`;
+        }
+        else if (t.status === "paid") {
+            statusClass = "paid"; 
+            statusText = "Chờ dọn";
+            statusIcon = `<div style="font-size:24px; margin-bottom:5px;">💰</div>`;
+        }
+
+        const html = `
+        <div class="table-card ${statusClass} ${isActive}" onclick="selectTable(${t.id})">
+            <div class="icon-box">${statusIcon}</div>
+            <div class="table-name">${t.name}</div>
+            <div class="table-sub">${t.customerName || statusText}</div>
+        </div>`;
+
+        if (t.type === 'bar' || t.id > 100) bH += html;
+        else tH += html;
+    });
+
+    document.getElementById("table-grid").innerHTML = tH;
+    document.getElementById("bar-grid").innerHTML = bH;
+}
+
+/*37.Xác nhận phục vụ*/
+function xacNhanPhucVu(event, tableId) {
+    // Ngăn việc nhấn vào nút ✅ bị tính là nhấn vào chọn bàn
+    event.stopPropagation();
+
+    // Tìm bàn trong mảng TABLES hiện tại
+    const tableIndex = TABLES.findIndex(t => t.id === tableId);
+    
+    if (tableIndex !== -1) {
+        // Cập nhật trạng thái cục bộ
+        TABLES[tableIndex].status = "eating";
+
+        // Lưu lên Firebase để đồng bộ tất cả các máy khác
+      db.ref("tables/" + id).update({ status: "eating" }).then(() => {
+            console.log("Đã chuyển sang trạng thái Đang ăn 😋");
+        });
+    }
+}
+
+
+/*38.Trừ kho*/
+function truKhoMoi(itemId, sl) {
+    // 1. Kiểm tra xem biến RECIPES có tồn tại không
+    if (typeof RECIPES === 'undefined') {
+        console.error("❌ Lỗi: Biến RECIPES chưa được khai báo ở đầu file!");
+        return;
+    }
+
+    const recipe = RECIPES[itemId];
+    
+    // 2. Debug để xem recipe lấy ra là gì
+    console.log("ID nhận được:", itemId, "Recipe tìm thấy:", recipe);
+
+    if (!recipe) {
+        console.error("❌ Không tìm thấy Công thức cho ID:", itemId);
+        return;
+    }
+
+    db.ref("kho").once("value").then(s => {
+        let khoData = s.val() || [];
+        let updates = {};
+
+        Object.keys(recipe).forEach(idNL => {
+            const dinhMuc = recipe[idNL];
+            const idx = khoData.findIndex(k => k.id === idNL);
+
+            if (idx !== -1) {
+                let tonHienTai = parseFloat(khoData[idx].ton) || 0;
+                let giaTriTru = (khoData[idx].dvt === "kg" || khoData[idx].dvt === "lít") 
+                                ? (dinhMuc * sl) / 1000 
+                                : (dinhMuc * sl);
+
+                updates[`${idx}/ton`] = parseFloat(Math.max(0, tonHienTai - giaTriTru).toFixed(2));
+            }
+        });
+
+        if (Object.keys(updates).length > 0) {
+            db.ref("kho").update(updates);
+        }
+    });
+}
+
+let mónĐangTách = null;
+
+//39.HÀM GỘP BÀN ---
+function moModalGop() {
+    if (!currentTableId) return alert("Vui lòng chọn bàn!");
+    
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        const items = s.val() || [];
+        if (items.length === 0) return alert("Bàn này không có món để gộp!");
+
+        document.getElementById('modal-title').innerText = `Gộp bàn ${currentTableId} đi đâu?`;
+        const body = document.getElementById('modal-body');
+        
+       body.innerHTML = TABLES.filter(t => t.id != currentTableId).map(t => {
+    // 1. Xác định class trạng thái để lấy màu (ordering, eating, paid, empty)
+    let statusClass = t.status || "empty"; 
+    
+    // 2. Gán class đó vào div
+    return `
+        <div class="modal-item-table ${statusClass}" onclick="thucHienGopBan(${t.id})">
+            <span style="font-weight:bold; position:relative; z-index:2;">
+                ➡️ Gộp vào ${t.name}
+            </span>
+            <small style="position:relative; z-index:2; opacity:0.8;">
+                (${t.status === 'empty' ? 'Trống' : 'Có khách'})
+            </small>
+        </div>
+    `;
+}).join('');
+        document.getElementById('modal-container').style.display = 'flex';
+    });
+}
+
+/*40.GỘP BÀN*/
+function thucHienGopBan(targetId) {
+    if(!confirm(`Chuyển tất cả món sang bàn ${targetId}?`)) return;
+
+    const refGoc = db.ref("orders/" + currentTableId);
+    const refDich = db.ref("orders/" + targetId);
+
+    Promise.all([refGoc.once("value"), refDich.once("value")]).then(results => {
+        let iGoc = results[0].val() || [];
+        let iDich = results[1].val() || [];
+
+        // Gộp mảng món ăn
+        iGoc.forEach(ig => {
+            let existing = iDich.find(id => id.id_mon === ig.id_mon && !id.isReward);
+            if (existing) existing.sl += ig.sl;
+            else iDich.push(ig);
+        });
+
+        let updates = {};
+        updates[`orders/${targetId}`] = iDich;
+        updates[`orders/${currentTableId}`] = null;
+
+        // Cập nhật trạng thái bàn
+        const bGoc = TABLES.find(t => t.id == currentTableId);
+        const bDich = TABLES.find(t => t.id == targetId);
+        if(bGoc) {
+            updates[`tables/${TABLES.indexOf(bGoc)}/status`] = "empty";
+            updates[`tables/${TABLES.indexOf(bGoc)}/customerName`] = "";
+        }
+        if(bDich && bDich.status === 'empty') updates[`tables/${TABLES.indexOf(bDich)}/status`] = "ordering";
+
+        db.ref().update(updates).then(() => {
+            dongModal();
+            selectTable(targetId);
+        });
+    });
+}
+
+/*41.TÁCH MÓN*/
+function moModalTachMon() { // Sửa tên hàm bỏ dấu sắc để khớp HTML của bạn
+    if (!currentTableId) return alert("Vui lòng chọn bàn!");
+    
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        const items = s.val() || [];
+        if (items.length === 0) return;
+
+        document.getElementById('modal-title').innerText = `Chọn món muốn tách`;
+        const body = document.getElementById('modal-body');
+        
+        body.innerHTML = items.map((item, index) => `
+            <div class="modal-item" onclick="moModalChonBanDichTach(${index})">
+                <span>${item.ten} (SL: ${item.sl})</span>
+                <button style="padding:2px 8px">Chọn</button>
+            </div>
+        `).join('');
+        document.getElementById('modal-container').style.display = 'flex';
+    });
+}
+/*42.CHỌN BÀN ĐÍCH TÁCH*/
+function moModalChonBanDichTach(idx) {
+    mónĐangTách = idx;
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+
+    if (title) title.innerText = `Tách món đến bàn nào?`;
+
+    if (body) {
+        body.innerHTML = TABLES.filter(t => t.id != currentTableId).map(t => {
+            const statusClass = t.status || "empty";
+            const statusText = (t.status === 'empty') ? "Trống" : "Có khách";
+
+            // Thêm hàm xử lý Click để tạo hiệu ứng Active ngay lập tức
+            return `
+                <div class="modal-item-table ${statusClass}" 
+                     onclick="setActiveChoice(this); setTimeout(() => thucHienTach(${t.id}), 200)">
+                    <span style="font-weight:bold; position:relative; z-index:2;">
+                        ➡️ Chuyển đến ${t.name}
+                    </span>
+                    <small style="position:relative; z-index:2; opacity:0.8; font-weight:bold;">
+                        [${statusText.toUpperCase()}]
+                    </small>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+/*43.TẠO HIỆU ỨNG NỐI LÊN KHI CHỌN*/
+function setActiveChoice(el) {
+    // Xóa trạng thái active của các bàn khác trong modal
+    document.querySelectorAll('.modal-item-table').forEach(item => item.classList.remove('active-choice'));
+    // Thêm class active cho bàn vừa nhấn
+    el.classList.add('active-choice');
+}
+/*44.THỰC HIỆN TÁCH*/
+function thucHienTach(targetId) {
+    const refGoc = db.ref("orders/" + currentTableId);
+    const refDich = db.ref("orders/" + targetId);
+
+    Promise.all([refGoc.once("value"), refDich.once("value")]).then(results => {
+        let iGoc = results[0].val() || [];
+        let iDich = results[1].val() || [];
+        let item = iGoc[mónĐangTách];
+
+        if (item.sl > 1) item.sl -= 1; 
+        else iGoc.splice(mónĐangTách, 1);
+
+        let itemChuyen = {...item, sl: 1, id: Date.now()};
+        let existing = iDich.find(id => id.id_mon === itemChuyen.id_mon && !id.isReward);
+        if (existing) existing.sl += 1;
+        else iDich.push(itemChuyen);
+
+        let updates = {};
+        updates[`orders/${currentTableId}`] = iGoc;
+        updates[`orders/${targetId}`] = iDich;
+
+        // Reset trạng thái nếu bàn gốc hết món
+        if(iGoc.length === 0) {
+            const bGoc = TABLES.find(t => t.id == currentTableId);
+            updates[`tables/${TABLES.indexOf(bGoc)}/status`] = "empty";
+        }
+        // Đổi màu bàn đích
+        const bDich = TABLES.find(t => t.id == targetId);
+        if(bDich && bDich.status === 'empty') updates[`tables/${TABLES.indexOf(bDich)}/status`] = "ordering";
+
+        db.ref().update(updates).then(() => {
+            dongModal();
+        });
+    });
+}
+/*45. ĐÓNG MÓN*/
+function dongModal() {
+    document.getElementById('modal-container').style.display = 'none';
+}
+
+/*46.Giảm giá*/
+function apDungGiamGia() {
+    if (!currentTableId) return alert("Vui lòng chọn bàn!");
+    
+    const select = document.getElementById("coupon-select");
+    const percent = parseInt(select.value) || 0;
+
+    const tableIdx = TABLES.findIndex(t => String(t.id) === String(currentTableId));
+    if (tableIdx !== -1) {
+        // 1. Lưu lên Firebase
+        db.ref(`tables/${tableIdx}/discount`).set(percent).then(() => {
+            // 2. Cập nhật biến cục bộ ngay lập tức
+            currentDiscountPercent = percent;
+            
+            // 3. Lấy lại items và vẽ lại đơn hàng để nhảy số tiền ngay
+            db.ref("orders/" + currentTableId).once("value").then(s => {
+                renderOrder(s.val() || []);
+                alert(`✅ Đã áp dụng giảm giá ${percent}%`);
+            });
+        });
+    }
+}
+/*47.XÓA GIẢM GIÁ*/
+function xoaGiamGia() {
+    currentDiscountPercent = 0;
+    document.getElementById("coupon-select").value = "0";
+    db.ref("orders/" + currentTableId).once("value").then(s => {
+        renderOrder(s.val() || []);
+    });
+}
+	
+
+
+/*48.Đếm Ngược số lượng*/
+function renderStockStatus() {
+    const displayList = document.getElementById('stock-display-list');
+    const warningBox = document.getElementById('stock-warning-box');
+    if (!displayList || typeof MENU === 'undefined') return;
+
+    // 1. Cập nhật ngày tháng
+    const dateEl = document.getElementById('current-date-display');
+    if (dateEl) {
+        const now = new Date();
+        dateEl.innerText = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    }
+    
+    displayList.innerHTML = ''; 
+    let alertMsg = ""; 
+
+    // Đổi MENU thành MENU_MASTER
+MENU.forEach((mon, index) => { 
+    const tenMon = mon.ten.toLowerCase();
+    if (tenMon.includes('túy tâm') || tenMon.includes('túy thượng')) {
+            let limit = Number(mon.limit) || 0;
+            let sold = Number(mon.soldToday) || 0;
+            let conLai = Math.max(0, limit - sold);
+
+            let bgColor = '#4caf50'; 
+            if (conLai <= (tenMon.includes('túy tâm') ? 25 : 15)) bgColor = '#ffa000'; // Cam khi sắp hết
+            if (conLai <= 0) bgColor = '#d32f2f'; // Đỏ khi hết hẳn
+
+            // Hiển thị: Đã bán / Tổng (Giống hình mẫu bạn gửi)
+            displayList.innerHTML += `
+                <div class="stock-item-row" style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #eee; font-weight:bold;">
+                    <span style="color: #333;">🍜 ${mon.ten}</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="background: ${bgColor}; color:white; padding:5px 15px; border-radius:20px; font-size:13px; min-width:110px; text-align:center;">
+                            ${conLai} / ${limit}
+                        </span>
+                        <button onclick="congLaiSuat(${index})" style="width:28px; height:28px; border-radius:50%; border:1px solid #ddd; background:#fff; cursor:pointer; font-weight:bold;">+</button>
+                    </div>
+                </div>`;
+
+            // Gom tin nhắn cảnh báo
+            if (conLai <= 0) alertMsg += `🏮 Món ${mon.ten} đã hết! --- `;
+            else if (conLai <= 10) alertMsg += `✨ Món ${mon.ten} chỉ còn ${conLai} suất! --- `;
+        }
+    });
+
+    if (alertMsg && warningBox) {
+        warningBox.style.display = "block";
+        warningBox.innerHTML = `<marquee style="color:red; font-weight:bold;">${alertMsg}</marquee>`;
+    }
+}
+
+// GỌI HÀM ĐỂ CHẠY
+db.ref("menu").on("value", s => {
+    MENU = s.val() || [];
+    renderMenu();
+    renderStockStatus(); // 🔥 thêm dòng này
+});
+
+
+
+
+
+
+</script>
+</body>
+</html>
